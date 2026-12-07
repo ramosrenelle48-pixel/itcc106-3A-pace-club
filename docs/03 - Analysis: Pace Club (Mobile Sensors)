@@ -1,0 +1,39 @@
+# 03 - Analysis: Pace Club (Mobile Sensors)
+
+## System Architecture
+
+```text
++-------------------------------------------------------------------+
+|                     ATHLETE MOBILE APP (Expo)                     |
+|  - Sensors: GPS, Accelerometer, Magnetometer, Gyroscope,          |
+|             Barometer, Step Counter                               |
+|  - Functions: Sensor fusion, offline/weak-GPS fallback handling,  |
+|               live stats UI, activity submission                  |
++---------------------------------+---------------------------------+
+                                  |
+                                  | HTTPS / REST & Realtime
+                                  v
++-------------------------------------------------------------------+
+|                        SUPABASE (Backend)                         |
+|  - Auth: Role-based login (Athlete, Club Admin, Moderator)        |
+|  - PostgreSQL Database: Users, clubs, challenges, activities,     |
+|                         sensor logs, flags, appeals, badges       |
+|  - Storage: Activity post photos                                  |
+|  - Realtime: Live challenge leaderboard updates                   |
+|  - Edge Functions: Threshold validation & AI flag explanation     |
++---------------------------------+---------------------------------+
+                                  ^
+                                  | HTTPS / REST & Realtime
+                                  |
++---------------------------------+---------------------------------+
+|                     CLUB WEB APP (Next.js)                        |
+|  - Roles: Club Admin, Moderator, Athlete (view-only)              |
+|  - Functions: Challenge creation, moderator flag/appeal queue,    |
+|               club feed, personal activity history & analytics    |
++-------------------------------------------------------------------+
+
++-------------------------------------------------------------------+
+|                 CI/CD & DEPLOYMENT PIPELINE                       |
+|  - Docker: Containerizes application environments                 |
+|  - GitHub Actions: Runs automated checks & tests on every push/PR |
++-------------------------------------------------------------------+
