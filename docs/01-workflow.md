@@ -6,7 +6,7 @@ Pace Club is an activity tracker where athletes join club challenges, then recor
  
 ## Swimlane diagram
  
-![Pace Club swimlane workflow](workflow.png)
+![Pace Club swimlane workflow](https://github.com/ramosrenelle48-pixel/itcc106-3A-pace-club/blob/docs/workflow-1/docs/MOTIONX%20PACECLUB%20-%20Pace%20Club%20Swimlane.png?raw=true)
  
 ## State diagram
  
