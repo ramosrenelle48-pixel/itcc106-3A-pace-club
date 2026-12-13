@@ -1,114 +1,99 @@
 # 02 - Business Requirements: Pace Club (Mobile Sensors)
 
-Traced to the final swimlane and state diagram in `01-workflow.md`.
+## 1. Document Purpose & Scope
+This document defines the complete business, functional, data, and governance requirements for **MotionX Pace Club**, a mobile fitness tracking and social challenge application. It translates the State Diagram, Swimlane workflow rules, and Entity-Relationship Diagram (ERD) into actionable specifications for engineering, design, and quality assurance.
 
-## Workflow steps used
+---
 
-| ID | Step |
-|----|------|
-| W1 | Club admin creates a challenge |
-| W2 | Athlete joins the challenge and leaderboard |
-| W3 | Athlete chooses an activity (run, walk, hike, cycle) |
-| W4 | Process An Activity |
-| W5 | Permissions (first app use only) |
-| W6 | Select sensors |
-| W7 | Tap start, all selected sensors record together |
-| W8 | Sensor fusion and live stats |
-| W9 | Stop and submit |
-| W10 | Validate |
-| W11 | Verified: saved, rankings updated, posted to the feed, athlete notified |
-| W12 | Personal Activity choice (optional) and badges |
-| W13 | Finish: route, pace, rank, and badges |
-| E1 | Failed validation: flagged and sent to the moderator |
-| E2 | Moderator decision (wrong flag or upheld) |
-| E3 | Rejected: athlete is told, one appeal, final rejection |
-| FB | Fall back lane: fallback handling and threshold policy |
+## 2. User Roles & Permissions
+* **Admin:** Manages club creation, assigns club member roles (`admin`, `athlete`, `moderator`), and configures system-wide sensor `threshold_policies`.
+* **Moderator:** Reviews flagged activity submissions, clears valid workouts, upholds policy violations, and adjudicates athlete appeals.
+* **Athlete:** Joins clubs and challenges, manages mobile sensor permissions, records and submits physical activities (`run`, `walk`, `hike`, `cycle`), controls personal activity history opt-in, earns badges, and interacts with the club social feed.
 
-## Floor items (all Must)
+---
 
-- F1 Live GPS recording that survives weak signal
-- F2 Feed with photos, kudos, and comments
-- F3 Clubs, challenges, and a live leaderboard
-- F4 Flag-and-appeal for suspicious activity
-- F5 Analytics: pace, distance, personal bests
+## 3. Core Functional Requirements
 
-## Requirements
+### FR-1: Club & Challenge Lifecycle
+* **Club & Roster Management:** Clubs (`clubs`) host challenges and maintain a member roster (`club_members`) with explicit roles (`admin`, `athlete`, `moderator`).
+* **Challenge Creation:** Creators configure challenges (`challenges`) defining the host `club_id`, `created_by`, `name`, target `activity_type` (`run`, `walk`, `hike`, `cycle`), numeric `goal`, `start_date`, and `end_date`.
+* **Challenge Enrollment:** Athletes browse active challenges, accept a challenge (`athlete accepts challenge`), and are recorded in `challenge_participants` with a `joined_at` timestamp.
 
-| ID | Requirement | Business rule | Priority | Step | Floor |
-|----|-------------|---------------|----------|------|-------|
-| BR-01 | Users can sign up and log in as athlete, club admin, or moderator. | Protected pages need login. Each role sees only what it is allowed to. | Must | - | - |
-| BR-02 | A club admin creates a challenge with name, activity, goal, and dates. Athletes receive it. | Only a club admin can create a challenge. End date must be after start date. | Must | W1 | F3 |
-| BR-03 | An athlete can accept a challenge and join its leaderboard. | One entry per athlete per challenge. Cannot join after the end date. | Must | W2 | F3 |
-| BR-04 | An athlete chooses an activity: run, walk, hike, or cycle. | The activity decides which sensors are used. | Must | W3 | - |
-| BR-05 | Process An Activity: the app creates an activity record for the chosen type and moves it through its states. | Each activity has one owner, one type, and one state at a time. | Must | W4 | - |
-| BR-06 | The app asks for location and motion access on the first app use only. From the second use it goes straight to the sensors. | Never ask again. If access was not granted the first time, keep sensors off, do not record, and do not prompt again. | Must | W5 | F1 |
-| BR-07 | The system selects sensors based on the activity. | Cycling skips the step counter. Barometer is mainly for hiking. Unavailable sensors are skipped and recording continues. | Must | W6 | F1 |
-| BR-08 | When the athlete taps start, the app records the live GPS route, distance, and pace. | GPS is the primary scoring sensor for every activity. | Must | W7 | F1 |
-| BR-09 | All selected sensors record at the same time: accelerometer, magnetometer, gyroscope, barometer, and step counter. | Sensor data is saved with the activity for validation. | Must | W7 | F1 |
-| BR-10 | Recording keeps going on weak GPS signal and does not crash or lose data. | Fallback handling: use another available source to bridge short gaps. If no reliable substitute exists, continue with supported partial data and mark it degraded. | Must | FB | F1 |
-| BR-11 | The system combines sensor data into position, heading, cadence, altitude, pace, distance, and route, and shows live stats while recording. | Sensor fusion uses all available sensors. | Must | W8 | F1 |
-| BR-12 | A desk simulation mode lets the team test recording indoors. | Simulated activities are labelled and never count on the leaderboard. | Should | W7 | F1 |
-| BR-13 | The athlete can stop and submit the run. All sensors stop and the data is sent. | A submitted run cannot be edited. | Must | W9 | - |
-| BR-14 | The system validates each run: GPS speed against steps, compass, and gyroscope; route heading; barometer against GPS elevation; pace range; and data gaps. | Threshold policy: limits are configurable by activity and sensor, not hard-coded. Implausible values or prolonged gaps are flagged. | Must | W10 | F4 |
-| BR-15 | A run that passes validation is marked Verified, saved, and the athlete is notified. | Only Verified runs count for rankings. | Must | W11 | F4 |
-| BR-16 | The leaderboard updates when a run is Verified. | Only Verified runs inside the challenge dates count. | Must | W11 | F3 |
-| BR-17 | A Verified activity is posted to the feed with a photo and its summary. | The athlete adds a photo. Flagged activities are hidden from the feed. | Must | W11 | F2 |
-| BR-18 | Users can give kudos and comments on an activity. | One kudos per user per activity. Not on your own activity. Owner and moderator can delete a comment. | Must | W11 | F2 |
-| BR-19 | A run that fails validation is flagged and sent to the moderator queue. | A flagged run is removed from the leaderboard while it is pending. | Must | E1 | F4 |
-| BR-20 | A moderator reviews a flagged run and sees which sensor check failed. | Wrong flag: mark Verified. Flag upheld: mark Rejected. The decision is recorded. | Must | E2 | F4 |
-| BR-21 | A Rejected athlete is told which check failed and can appeal once. | One appeal only. If overturned, the run is Verified. Otherwise the final rejection stands. | Must | E3 | F4 |
-| BR-22 | A finish screen shows route, pace, rank, and earned badges. | Shown at the end of every run, including after a final rejection. | Must | W13 | F5 |
-| BR-23 | The system awards badges for participation: an activity participation badge, a challenge participation badge, or an app-use badge. | Badge criteria are configurable. Badges do not require Personal Activity opt-in. No badge if none is earned. | Must | W12 | F5 |
-| BR-24 | Personal Activity is optional: an athlete can opt in to save verified activity history and outcomes. | Only athletes who opt in have history saved. Opting out saves nothing there. | Should | W12 | F5 |
-| BR-25 | Athletes see analytics for pace and distance over time, and their personal bests. | Uses Verified runs only. A personal best updates only from a Verified run. | Must | W13 | F5 |
+### FR-2: Sensor Permissions & App-Use Routing
+* **First App Use Only (`app_use_count == 0`):**
+  * When an athlete initiates their first activity, the system checks permission status and app-use count, then prompts for mobile location and/or motion sensor permissions (`location_granted`, `motion_granted`).
+  * **Access Granted:** Transitions to sensor selection (`Select sensors; direct access from second use`) and increments `app_use_count`.
+  * **Access Not Granted (Denied):** Transitions to `No recording; sensors off`. No sensor telemetry is recorded, and the session terminates cleanly.
+* **Second & Subsequent Uses (`app_use_count >= 1`):**
+  * The system **never** re-prompts for sensor permissions. It bypasses the permission dialog and routes directly to available sensor access.
 
-## Out of scope (not in Build 1 or this term)
+### FR-3: Activity-Specific Sensor Selection & Recording
+* **Activity-to-Sensor Mapping:**
+  * **Run, Walk, Hike:** Activates all available location and motion sensors (GPS, accelerometer, step counter).
+  * **Cycle:** Automatically excludes the step counter sensor to prevent inaccurate cadence/distance readings; uses GPS/location and motion sensors only.
+  * **Unavailable Hardware:** Any missing or unavailable device sensor is gracefully skipped without interrupting workout setup.
+* **Batch Recording & Real-Time Threshold Monitoring:**
+  * During an active session (`Record selected sensors`), the client periodically logs batches of `sensor_readings` (`sensor_type`, `recorded_at`, `reading`, `is_fallback`).
+  * Each sensor batch is evaluated against `threshold_policies` (`min_value`, `max_value`, `max_gap_sec`):
+    * **Within Policy:** Normal recording continues uninterrupted.
+    * **Gap or Out-of-Range Detected:** The system attempts to switch to a secondary/fallback sensor source (`Fallback to available sensor source`, `is_fallback = true`).
+      * *Alternate Source Works:** Recording resumes using the substitute sensor source.
+      * *No Reliable Substitute:** The workout is flagged as degraded (`is_degraded = true`) and continues recording partial supported metrics (`Continue with partial supported data`) until the athlete selects **Stop and submit activity**.
 
-- Smartwatch or wearable sync.
-- Turn-by-turn navigation and map routing.
-- Real money, payments, or prizes (the course uses simulated money only).
-- Automatic machine-learning cheat detection. Build 1 uses configurable threshold rules plus moderator review.
-- Recording on the web. Recording is mobile-only. Web is for history, clubs, challenges, analytics, and moderation.
-- Later (Could): hide start and end location of an activity; export history as GPX; AI explanation of flagged runs (proposed, not decided).
+### FR-4: Automated Validation, Moderation & Appeals
+* **Automated Activity Validation:** Upon submission (`Stop and submit activity`), the system executes `validation_checks` (`policy_id`, `check_name`, `passed`, `details`) against `threshold_policies`:
+  * **Pass:** Activity status updates directly to `Verified activity`.
+  * **Flag:** Activity is routed to the moderation queue (`reviews`).
+* **Moderator Review (`reviews`):**
+  * A moderator evaluates the flagged result and records a `decision` (`cleared` or `upheld`), `reason`, `moderator_id`, and `reviewed_at` timestamp.
+  * **Flag Cleared (`cleared`):** Activity transitions to `Verified activity`.
+  * **Rejection Upheld (`upheld`):** Activity transitions to `Rejected; appeal possible`.
+* **Athlete Appeal (`appeals`):**
+  * For upheld rejections, the athlete may submit a formal appeal (`reason`) tied to the `review_id`.
+  * **Appeal Overturned (`overturned`):** Activity transitions to `Verified activity`.
+  * **Final Rejection (`final_rejection`):** Activity remains permanently rejected, bypasses history persistence and badge rewards, and routes directly to the final summary screen.
 
-## Assumptions
+### FR-5: Personal Activity History Opt-In
+* **Consent-Driven Storage:** Once an activity reaches `Verified activity`, the system evaluates the athlete's `personal_activity_opt_in` setting:
+  * **Athlete Opts In (`true`):** Saves the workout to the athlete's persistent history (`Save activity history`, `activities.saved_to_history = true`).
+  * **Athlete Opts Out (`false`):** Does not store long-term personal history (`activities.saved_to_history = false`) and proceeds directly to badge evaluation.
 
-- Athletes use a phone with GPS and motion sensors. Not every phone has a barometer, so it is skipped when missing.
-- Threshold numbers and badge criteria are not set yet and will be tuned during testing.
-- Moderators are a separate role.
-- Test data only. No real personal location data.
-- One appeal per rejected run.
+### FR-6: Badge Evaluation & Post-Activity Summary
+* **Opt-In Independent Badge Engine:** Regardless of Personal Activity opt-in status, the system evaluates `badges` eligibility criteria and awards qualifying `user_badges` across three categories:
+  1. **Activity Participation Badge (`activity`):** Awarded for completing qualifying individual activities.
+  2. **Challenge Participation Badge (`challenge`):** Awarded for meeting challenge participation or goal milestones.
+  3. **App-Use Badge (`app_use`):** Awarded for reaching eligible `app_usage_events` / `app_use_count` milestones.
+* **Post-Activity Summary (`Show route, pace, rank, and badges`):** Displays the completed GPS route, total `distance_m`, `avg_pace`, challenge leaderboard rank, and any newly earned badges.
 
-## Top five risks and how to check each early
+### FR-7: Social Feed & Notifications
+* **Club Feed:** Verified activities can be shared as `feed_posts` (with optional `photo_url`), enabling club members to engage via `post_reactions` (`kudos` or `comment`).
+* **Automated Notifications:** The system generates `notifications` (`user_id`, `activity_id`, `message`, `is_read`) for validation outcomes, moderation/appeal resolutions, badge awards, and social interactions.
 
-| # | Risk | Early check |
-|---|------|-------------|
-| 1 | GPS drops indoors or in weak signal | Test with desk simulation mode and one outdoor run |
-| 2 | Permission is not granted on first use and the app never asks again | Test the denied path: sensors stay off and the app shows a clear message |
-| 3 | Wrong thresholds cause false flags | Run test activities, tune the limits, and rely on moderator review and one appeal |
-| 4 | Battery drain from running all sensors | Test a 20 to 30 minute run and note the drain |
-| 5 | Location privacy | Use test data only and keep hide-location as a Could |
+---
 
-## Open questions
+## 4. Business Rules & Constraints
 
-- Where will the AI feature go? The course requires one, and the final diagrams do not show it yet. One idea: an AI-written explanation of why a run was flagged, for the moderator and the athlete, with a standard message as the fallback.
-- If an athlete did not grant access on first use, how do they turn it on later (for example through the phone settings)?
-- What are the numeric threshold values for each activity and sensor?
-- What exact criteria earn each badge?
+| Rule ID | Rule Name | Specification |
+| :--- | :--- | :--- |
+| **BR-01** | Single Permission Prompt | Location/motion sensor permission prompts are displayed **only** on the first app use. Second and subsequent uses go directly to sensor access without prompting. |
+| **BR-02** | Cycling Step Exclusion | When `activity_type = 'cycle'`, the step counter sensor must be skipped. |
+| **BR-03** | Graceful Sensor Degradation | Sensor dropouts or unavailable hardware must never abort an active workout; the system must fall back to an alternate sensor or continue with partial supported data (`is_degraded = true`). |
+| **BR-04** | Configurable Threshold Cutoffs | Numeric sensor thresholds (`min_value`, `max_value`, `max_gap_sec`) remain configurable via `threshold_policies` rather than hardcoded constants. |
+| **BR-05** | Independent Badge Eligibility | Earning badges (`user_badges`) does **not** require opting into Personal Activity history storage (`personal_activity_opt_in`). |
+| **BR-06** | Single Appeal Limit | Each rejected review (`reviews.review_id`) allows at most one formal appeal (`appeals.review_id` enforces a `UNIQUE` constraint). |
 
-## Build 1 demo map
+---
 
-| Demo topic | Where it lives | Status |
-|------------|----------------|--------|
-| Environment Setup | README checklist, Gate 1 screenshots, two members run starters live | To do |
-| Workflow | `docs/01-workflow.md` | Done, in review |
-| Architecture | Architecture diagram (Expo app and Next.js web, Supabase, Docker and GitHub Actions) in `docs/03-analysis.md` | To do |
-| Database Design | `docs/04-database.md` (tables and which workflow steps use them) | To do |
-| Software Development Tools | Tools list in the README (VS Code, Git and GitHub, Node.js, Docker, Expo Go, Figma, Supabase, Lucid) | To do |
+## 5. Data Model Overview (ERD Alignment)
+All business workflows map directly to the **17 relational tables** defined in the Pace Club ERD:
+* **Identity & Access:** `users`, `clubs`, `club_members`, `app_usage_events`
+* **Challenges & Telemetry:** `challenges`, `challenge_participants`, `activities`, `sensor_readings`
+* **Validation & Governance:** `threshold_policies`, `validation_checks`, `reviews`, `appeals`
+* **Gamification & Social:** `badges`, `user_badges`, `feed_posts`, `post_reactions`, `notifications`
 
-## Traceability check
+---
 
-- Every workflow step (W1-W13, E1-E3, FB) has at least one requirement.
-- All five floor items (F1-F5) are covered by requirements, and each floor item has at least one Must.
-- Total: 25 (Must 23, Should 2). This is within the 15 to 25 range.
-- Step 9: create one GitHub issue per Must requirement with the ID in the title, labelled with its floor item.
+## 6. Non-Functional Requirements
+* **Offline Resilience & Local Batching:** Mobile clients must buffer `sensor_readings` locally during workouts and sync in batches so intermittent network loss does not discard telemetry.
+* **Auditability & Traceability:** All automated checks (`validation_checks`), moderator reviews (`reviews`), and appeal decisions (`appeals`) must persist immutable actor IDs and UTC timestamps (`timestamptz`).
+* **Privacy by Design:** Long-term personal workout history must only be stored when explicitly authorized by the user's `personal_activity_opt_in` preference.
