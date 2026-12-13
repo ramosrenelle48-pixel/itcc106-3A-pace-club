@@ -1,6 +1,5 @@
-# 01 - System Workflow: Pace Club (Mobile Sensors)
-
 ## 1. End-to-End State & Swimlane Overview
+
 The **MotionX Pace Club** workflow coordinates three primary actors—**Athlete**, **Mobile App / System**, and **Moderator**—from challenge enrollment through mobile sensor initialization, batch recording, threshold validation, moderation/appeals, optional history persistence, and badge distribution.
 
 ---
